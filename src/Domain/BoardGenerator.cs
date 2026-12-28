@@ -15,6 +15,14 @@ namespace BTCantinaMissions.Domain
     {
         private static readonly Random random = new Random();
 
+        /// <summary>Computes how many job slots remain after contractor services
+        /// and a rumor offer — clamped at 0 so oversized rolls never leave a
+        /// negative slot count (field bug fix).</summary>
+        internal static int ComputeJobSlots(int jobsPerBoard, int serviceCount, int rumorCount)
+        {
+            return Math.Max(0, jobsPerBoard - Math.Max(0, serviceCount) - Math.Max(0, rumorCount));
+        }
+
         /// <summary>Refreshes the board (monthly or first visit).
         /// Same def can appear multiple times with different resolved targets
         /// (e.g. "Collect Locust" and "Collect Cicada" from one collectMech def).</summary>
@@ -36,20 +44,24 @@ namespace BTCantinaMissions.Domain
             // Roll services FIRST — each success consumes one board slot
             int serviceCount = RollServices(system);
             // v0.10: rumor offer rolls exactly like a service (one low-chance
-            // roll; chain start or next fragment) and consumes a slot too
-            serviceCount += RumorService.RollOffer(system);
+            // roll; chain start or next fragment) and consumes a slot too —
+            // counted separately, so the board log never double-counts it as
+            // a service (field bug)
+            int rumorCount = RumorService.RollOffer(system);
+            int jobSlots = ComputeJobSlots(Core.Settings.JobsPerBoard, serviceCount, rumorCount);
 
             var eligible = FilterEligible(system);
-            if (eligible.Count == 0)
+            if (eligible.Count == 0 || jobSlots == 0)
             {
-                Core.Debug($"[BoardGenerator] No eligible defs for {system.Name}, board empty");
+                Core.Log($"[BoardGenerator] Board for {system.Name}: 0 job(s) + {serviceCount} service(s)"
+                    + (rumorCount > 0 ? " + rumor offer" : ""));
                 return;
             }
 
             // Track used (defId, target) pairs to ensure variety on this board
             var usedOnBoard = new HashSet<string>();
 
-            for (int slot = 0; slot < Core.Settings.JobsPerBoard - serviceCount; slot++)
+            for (int slot = 0; slot < jobSlots; slot++)
             {
                 var def = WeightedPick(eligible);
                 if (def == null) break;
@@ -72,7 +84,7 @@ namespace BTCantinaMissions.Domain
             }
 
             Core.Log($"[BoardGenerator] Board for {system.Name}: {Core.State.Board.Slots.Count} job(s) + {serviceCount} service(s)"
-                + (Core.State.Board.RumorOffer != null ? " + rumor offer" : ""));
+                + (rumorCount > 0 ? " + rumor offer" : ""));
         }
 
         /// <summary>v0.8: rolls contractor crew availability. Each configured
@@ -130,15 +142,25 @@ namespace BTCantinaMissions.Domain
             return result;
         }
 
-        /// <summary>Single weighted random pick (with replacement — same def can be picked again).</summary>
+        /// <summary>Single weighted random pick with guard for zero/negative total
+        /// weight (with replacement — same def can be picked again). All-zero
+        /// weights fall back to a uniform pick instead of crashing
+        /// (random.Next(0) throws — field bug).</summary>
         private static CantinaJobDef WeightedPick(List<CantinaJobDef> pool)
         {
-            if (pool.Count == 0) return null;
-            var totalWeight = pool.Sum(d => d.Weight);
+            if (pool == null || pool.Count == 0) return null;
+            var totalWeight = 0;
+            for (var i = 0; i < pool.Count; i++)
+            {
+                if (pool[i].Weight > 0) totalWeight += pool[i].Weight;
+            }
+            if (totalWeight <= 0) return pool[random.Next(pool.Count)];
+
             var roll = random.Next(totalWeight);
             var cumulative = 0;
             for (var i = 0; i < pool.Count; i++)
             {
+                if (pool[i].Weight <= 0) continue;
                 cumulative += pool[i].Weight;
                 if (roll < cumulative) return pool[i];
             }
