@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BattleTech;
+using BattleTech.Data;
 
 namespace BTCantinaMissions.Domain
 {
@@ -59,19 +60,24 @@ namespace BTCantinaMissions.Domain
         /// <summary>Family of a raw part/mech stat id, or null. Normalizes the
         /// id via NormalizePartDefId (vehiclechassisdef_ → vehicledef_,
         /// chassisdef_ → mechdef_, everything else as-is); then the standard
-        /// resolver cascade. Never caches null misses so definitions paged in
-        /// later resolve cleanly (a lazy-loaded def cached as null stayed
-        /// unresolvable for the whole campaign — field bug).</summary>
-        internal static string StatIdToFamily(string id)
+        /// resolver cascade. The caller's DataManager wins over the global —
+        /// patches pass __instance.DataManager, which is valid at lifecycle
+        /// points where BattleTechGame.Simulation is stale or absent. Never
+        /// caches null misses so definitions paged in later resolve cleanly
+        /// (a lazy-loaded def cached as null stayed unresolvable for the
+        /// whole campaign — field bug).</summary>
+        internal static string StatIdToFamily(string id, DataManager dm = null)
         {
             if (string.IsNullOrEmpty(id)) return null;
             if (familyByStatId.TryGetValue(id, out var cached)) return cached;
 
+            if (dm == null) dm = UnityGameInstance.BattleTechGame?.Simulation?.DataManager;
+            if (dm == null) return null;
+
             var defId = NormalizePartDefId(id);
 
             string family = null;
-            var dm = UnityGameInstance.BattleTechGame?.Simulation?.DataManager;
-            if (dm?.MechDefs != null && dm.MechDefs.TryGet(defId, out MechDef mechDef))
+            if (dm.MechDefs != null && dm.MechDefs.TryGet(defId, out MechDef mechDef))
                 family = ChassisFamilyResolver.GetFamily(mechDef);
 
             if (!string.IsNullOrEmpty(family))

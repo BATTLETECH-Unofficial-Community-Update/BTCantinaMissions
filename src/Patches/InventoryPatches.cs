@@ -117,18 +117,11 @@ namespace BTCantinaMissions.Patches
             var jobs = Core.State.ActiveJobs;
             if (jobs.Count == 0) return;
 
-            string defId;
-            if (id.StartsWith("vehiclechassisdef_", StringComparison.Ordinal))
-                defId = "vehicledef_" + id.Substring("vehiclechassisdef_".Length);
-            else if (id.StartsWith("chassisdef_", StringComparison.Ordinal))
-                defId = "mechdef_" + id.Substring("chassisdef_".Length);
-            else
-                defId = id;
-
-            var dm = UnityGameInstance.BattleTechGame.Simulation.DataManager;
-
-            if (!dm.MechDefs.TryGet(defId, out MechDef mechDef)) return;
-            var family = ChassisFamilyResolver.GetFamily(mechDef);
+            // __instance.DataManager, not the global singleton — the patch can
+            // fire while BattleTechGame.Simulation is stale or absent (field
+            // bug). StatIdToFamily also normalizes chassisdef_/vehiclechassisdef_
+            // prefixes, replacing the inline mapping this block used to carry.
+            var family = FamilyInventory.StatIdToFamily(id, __instance.DataManager);
             if (family == null) return;
 
             foreach (var job in jobs)
