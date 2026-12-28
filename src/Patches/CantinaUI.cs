@@ -48,28 +48,34 @@ namespace BTCantinaMissions.Patches
             var currSystem = ___simState.CurSystem;
             var isCantina = currSystem != null && currSystem.Tags.Contains(Core.Settings.PlanetTag);
 
+            // Same rule as the store: low rep = no service
+            var repOk = !isCantina
+                || ___simState.GetReputation(currSystem.OwnerValue) > SimGameReputation.LOATHED;
+
+            // Titled tooltip like Store/Hiring: the tooltip manager routes
+            // BaseDescriptionDef objects to the Generic prefab (Name → header,
+            // Details → body). Texts mirror the vanilla TooltipArgo* defs —
+            // full second-person sentences, a dedicated line for the low-rep
+            // denial like their Disabled variants, empty Icon like theirs.
             var tooltip = button.GetComponentInChildren<HBSTooltip>();
             if (tooltip != null)
             {
                 var data = new HBSTooltipStateData();
-                data.SetString(isCantina
-                    ? "Browse the cantina job board"
-                    : "Review your active cantina jobs");
+                data.SetObject(new BaseDescriptionDef(
+                    "cantina_button_tooltip",
+                    "Cantina",
+                    isCantina
+                        ? (repOk
+                            ? "While in orbit around a cantina world, you may take jobs from the local notice board."
+                            : "You may not currently do business in this system.")
+                        : "You may review and deliver your active contracts from anywhere.",
+                    ""));
                 tooltip.SetDefaultStateData(data);
             }
 
-            if (isCantina)
-            {
-                // Same rule as the store: low rep = no service
-                var rep = ___simState.GetReputation(currSystem.OwnerValue);
-                button.SetState(rep > SimGameReputation.LOATHED ? ButtonState.Enabled : ButtonState.Disabled, false);
-            }
-            else
-            {
-                // Ledger mode: your own contracts are reviewable (and deliverable)
-                // anywhere — only the job board itself needs a cantina
-                button.SetState(ButtonState.Enabled, false);
-            }
+            // Ledger mode: your own contracts are reviewable (and deliverable)
+            // anywhere — only the job board itself needs a cantina
+            button.SetState(repOk ? ButtonState.Enabled : ButtonState.Disabled, false);
         }
 
         /// <summary>Clones the Store row into a single-button Cantina row right
