@@ -130,23 +130,22 @@ namespace BTCantinaMissions.Patches
     /// WIIC hireContract pattern — Prefix captures the breadcrumb's override id
     /// and guid, Postfix matches it to a LeadIssued chain and spawns the
     /// Assassinate into the current system. Status guard doubles as the
-    /// idempotency fence.</summary>
+    /// idempotency fence. Uses Harmony __state instead of a static field for
+    /// reentrancy safety (field bug: static capturedGuid).</summary>
     [HarmonyPatch(typeof(SimGameState), "FinishCompleteBreadcrumbProcess")]
     public static class SimGameState_FinishCompleteBreadcrumbProcess_RumorPatch
     {
         public static bool Prepare() => RumorService.Enabled;
 
-        private static string capturedGuid;
-
-        public static void Prefix(SimGameState __instance)
+        public static void Prefix(SimGameState __instance, ref string __state)
         {
-            capturedGuid = null;
+            __state = null;
             try
             {
                 // string property, no ToString: vanilla travel contracts carry
                 // a null guid and null.ToString() threw here on every vanilla
                 // breadcrumb completion (caught, but noisy and capture-losing)
-                capturedGuid = __instance.ActiveTravelContract?.GUID;
+                __state = __instance.ActiveTravelContract?.GUID;
             }
             catch (Exception e)
             {
@@ -154,16 +153,16 @@ namespace BTCantinaMissions.Patches
             }
         }
 
-        public static void Postfix(SimGameState __instance)
+        public static void Postfix(SimGameState __instance, string __state)
         {
             try
             {
-                if (string.IsNullOrEmpty(capturedGuid)) return;
+                if (string.IsNullOrEmpty(__state)) return;
                 // Chain lookup is the gate: a guid not belonging to one of our
                 // LeadIssued chains (vanilla breadcrumbs, other mods') is a no-op.
                 // The in-place list refresh lives in RumorService.SpawnHunt now
                 // (the spawn may be deferred past the initial contracts fetch).
-                RumorService.OnLeadCompleted(__instance, capturedGuid);
+                RumorService.OnLeadCompleted(__instance, __state);
             }
             catch (Exception e)
             {
