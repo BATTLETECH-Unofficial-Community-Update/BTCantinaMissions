@@ -9,7 +9,7 @@ using JwTweaks.Data;
 using JwTweaks.Features;
 using Newtonsoft.Json;
 
-[assembly: AssemblyVersion("0.11.0")]
+[assembly: AssemblyVersion("0.12.0")]
 
 namespace BTCantinaMissions
 {

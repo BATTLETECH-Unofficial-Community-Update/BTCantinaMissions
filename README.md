@@ -61,7 +61,6 @@ refreshes monthly.
 | [ModTek](https://github.com/BattletechModders/ModTek) | required |
 | [JwTweaks](https://github.com/wmtorode/JwTweaks) (CustomSaveBlocks enabled) | **hard dependency** — mod state persists through its custom save blocks |
 | [IRBTModUtils](https://github.com/BattletechModders/IRBTModUtils) | pulled in by JwTweaks — its AAR objective patch renders partial cantina progress as gold `RESULT`; without it those lines would read as red `FAILED` |
-| [IRTweaks](https://github.com/BattletechModders/IRTweaks) (StreamlinedMainMenu enabled) | optional — was required by the old store-button takeover; no longer needed (the dedicated Cantina row leaves the Store button vanilla) |
 | [CustomSalvage](https://github.com/BattletechModders/CustomSalvage) | optional — improves chassis-family resolution for mech/part jobs |
 | [LewdableTanks](https://github.com/BattletechModders/LewdableTanks) | optional — vehicles enter the hooks as fake mechs; enables chassis-family resolution for them (`VAssemblyVariant`) |
 | [BTSimpleMechAssembly](https://github.com/mcb5637/BTSimpleMechAssembly) | optional — alternative chassis-family source for mech/part jobs |
@@ -419,8 +418,6 @@ set `PlanetTag` to a custom tag and add it to the chosen star system definitions
   feature must be enabled — with it off, the board regenerates on every load
   and all job progress is lost. Startup checks the toggle in JwTweaks' mod.json
   and logs a loud warning when it is off (there is no in-game notice).
-- **IRTweaks** mattered only for the old store-button takeover; the dedicated
-  Cantina row keeps the Store button vanilla, so it is no longer required.
 - The monthly board refresh is anchored to the financial report and is skipped
   while in transit (the board regenerates on the next cantina arrival).
 - English only, no localization.
@@ -430,6 +427,30 @@ set `PlanetTag` to a custom tag and add it to the chosen star system definitions
 MIT — see [LICENSE](LICENSE).
 
 ## Status
+
+v0.12 — **dedicated Cantina button + the UCU field pass**. The Store button is
+never taken over anymore: a dedicated Cantina row is cloned under Store and
+Hiring (`ShowCantinaButton`, on by default in both packs), with a titled
+tooltip in the native Store/Hiring style — per-state texts including a
+dedicated line for when the owner's reputation locks the board. IRTweaks is
+no longer part of any required setup, and both packs now also ship the F7
+hotkey. The rest of the release is a batch of field fixes from the UCU
+modpack crew who ran the cantina through their paces: delivery staging no
+longer divides by zero on a popup opened with a single active job
+(full-size option pool, guarded pagination); `MechLabHighlight` finally
+turns the MechLab outlines off while `SalvageHighlight` stays on; the popup
+event tracker rebinds to the loaded SimGameState instead of keeping the
+previous campaign's; the save-load name refresh reads the rehydrating sim's
+DataManager; rumor pool preloading uses a completion flag and re-arms on
+campaign start/load instead of a one-shot latch; scrapping a vehicle part no
+longer corrupts the stat id; salvage highlighting reads salvage ids directly
+(no per-widget reflection) and now matches chassisdef_/vehicledef_/
+vehiclechassisdef_ items for chassis-family jobs; kill-liveness sweeps are
+null-safe; the lead-completion state rides Harmony `__state` instead of a
+static; family lookups stop caching null misses and every per-campaign cache
+resets on campaign change; the board log separates services from the rumor
+offer and the weighted job pick survives all-zero-weight pools; the hotkey
+stays quiet while a text field has focus and outside the ship room.
 
 v0.11 — **mech rumors, field-hardened** (full playthrough verified on the
 RT pack). Hunt map now rolls from the target system's supported biomes — the
