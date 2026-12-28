@@ -13,7 +13,10 @@ namespace BTCantinaMissions.UI
     public static class CantinaPopup
     {
         private static readonly SimGameEventTracker eventTracker = new SimGameEventTracker();
-        private static bool isTrackerReady = false;
+        // The tracker binds one SimGameState on Init; this remembers which one so
+        // a new campaign/load rebinds it instead of routing popup interrupts into
+        // the previous campaign's dead simulation.
+        private static SimGameState trackerSim;
 
         /// <summary>Max option buttons rendered at once — more would overflow the popup.</summary>
         private const int MAX_BUTTONS = 5;
@@ -50,6 +53,33 @@ namespace BTCantinaMissions.UI
         };
 
         private static readonly Random random = new Random();
+
+        /// <summary>Drops the per-campaign popup session: the tracker's bound
+        /// SimGameState, the delivery stage, and page/flavor scratch. Called from
+        /// Core.ResetState() — without it the tracker kept the previous campaign's
+        /// sim across save loads / new careers (field bug: stale
+        /// SimGameEventTracker).</summary>
+        internal static void ResetSession()
+        {
+            trackerSim = null;
+            stage = null;
+            currentPage = 0;
+            currentFlavor = "";
+        }
+
+        /// <summary>Binds eventTracker to the CURRENT sim: a fresh campaign or a
+        /// loaded save constructs a new SimGameState, and the static tracker must
+        /// re-Init against it instead of keeping the dead one.</summary>
+        private static void EnsureTrackerReady(SimGameState sim)
+        {
+            if (sim == null || ReferenceEquals(trackerSim, sim)) return;
+            eventTracker.Init(
+                new EventScope[] { EventScope.Company },
+                0f, 0f,
+                SimGameEventDef.SimEventType.NORMAL,
+                sim);
+            trackerSim = sim;
+        }
 
         // ── v0.7 delivery staging ─────────────────────────────────────
         // In-place mode switch of the board popup (ARCHITECTURE.md §10): the
@@ -128,15 +158,7 @@ namespace BTCantinaMissions.UI
                 options,
                 0, true, null);
 
-            if (!isTrackerReady)
-            {
-                eventTracker.Init(
-                    new EventScope[] { EventScope.Company },
-                    0f, 0f,
-                    SimGameEventDef.SimEventType.NORMAL,
-                    sim);
-                isTrackerReady = true;
-            }
+            EnsureTrackerReady(sim);
 
             sim.InterruptQueue.AddInterrupt(new BoardPopupEntry(evt, EventScope.Company, eventTracker), true);
         }
@@ -182,15 +204,7 @@ namespace BTCantinaMissions.UI
                 options,
                 0, true, null);
 
-            if (!isTrackerReady)
-            {
-                eventTracker.Init(
-                    new EventScope[] { EventScope.Company },
-                    0f, 0f,
-                    SimGameEventDef.SimEventType.NORMAL,
-                    sim);
-                isTrackerReady = true;
-            }
+            EnsureTrackerReady(sim);
 
             sim.InterruptQueue.AddInterrupt(new BoardPopupEntry(evt, EventScope.Company, eventTracker), true);
         }

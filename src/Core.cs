@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using BTCantinaMissions.Domain;
+using BTCantinaMissions.UI;
 using HarmonyLib;
 using HBS.Logging;
 using JwTweaks.Data;
@@ -63,13 +64,15 @@ namespace BTCantinaMissions
 
         /// <summary>Clears the campaign state in place. The State instance cannot be
         /// replaced — JwTweaks holds it in JsonSaveBlock.Data — so save loads and new
-        /// campaign starts must reset fields instead.</summary>
+        /// campaign starts must reset fields instead. Per-campaign static caches
+        /// (popup session) reset here too.</summary>
         public static void ResetState()
         {
             State.Board = null;
             State.ActiveJobs.Clear();
             State.RumorChains.Clear();
             State.SchemaVersion = 1;
+            CantinaPopup.ResetSession();
             Log("[Core] Campaign state reset");
         }
 
