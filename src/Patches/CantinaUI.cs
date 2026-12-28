@@ -4,7 +4,10 @@ using BattleTech.UI.TMProWrapper;
 using BattleTech.UI.Tooltips;
 using BTCantinaMissions.UI;
 using HarmonyLib;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace BTCantinaMissions.Patches
 {
@@ -101,7 +104,9 @@ namespace BTCantinaMissions.Patches
     /// <summary>Optional hotkey entry (CantinaHotkey, e.g. "F7"): opens the board or
     /// ledger from the ship room without the store-button takeover. SGTimeFloatyStack
     /// runs every frame while the ship room exists — the same scope the button lives
-    /// in; queueHasActiveItem guards against stacking popups.</summary>
+    /// in; queueHasActiveItem guards against stacking popups. Ignores presses while
+    /// a text input field has focus and while the ship room is not the active
+    /// screen (field bug: hotkey fired mid-typing / during room transitions).</summary>
     [HarmonyPatch(typeof(SGTimeFloatyStack), "Update")]
     public static class SGTimeFloatyStack_Update
     {
@@ -122,13 +127,32 @@ namespace BTCantinaMissions.Patches
             }
             if (hotkey == KeyCode.None) return;
             if (!Input.GetKeyDown(hotkey.Value)) return;
+            if (IsTypingInInputField()) return;
 
             var sim = UnityGameInstance.BattleTechGame?.Simulation;
             if (sim == null) return;
             if (sim.InterruptQueue.queueHasActiveItem) return; // a popup is already up
+            // ship room must be the ACTIVE screen — SGTimeFloatyStack can keep
+            // ticking through room transitions; retail keeps the ship-room widgets
+            // private, so the check rides the public room state instead (UCU's
+            // variant tested the TimePlayPause widget's activeInHierarchy)
+            if (sim.CurRoomState != DropshipLocation.SHIP) return;
 
             Core.Debug("[UI] Cantina hotkey pressed");
             CantinaPopup.Show();
+        }
+
+        /// <summary>True while a text input field has focus — the hotkey must not
+        /// fire mid-typing (TMP and legacy input fields alike).</summary>
+        private static bool IsTypingInInputField()
+        {
+            var selected = EventSystem.current?.currentSelectedGameObject;
+            if (selected == null) return false;
+            var tmpInput = selected.GetComponent<TMP_InputField>();
+            if (tmpInput != null && tmpInput.isFocused) return true;
+            var uiInput = selected.GetComponent<InputField>();
+            if (uiInput != null && uiInput.isFocused) return true;
+            return false;
         }
     }
 
