@@ -17,7 +17,10 @@ namespace BTCantinaMissions.Domain
     public static class RumorService
     {
         private static readonly Random random = new Random();
-        private static bool poolLoadRequested;
+        // true only while the async pool-load request is in flight (cleared by
+        // its completion callback) — never "requested once and forever", which
+        // starved every later campaign of unpaged targets (field bug)
+        private static bool poolLoadPending;
 
         /// <summary>Pending decoration context for the AddContract postfix
         /// (H10): our own AddContract call runs the patch before control
@@ -25,6 +28,16 @@ namespace BTCantinaMissions.Domain
         /// so the patch reads the chain from these fields instead.</summary>
         internal static RumorChain PendingLead;
         internal static RumorChain PendingHunt;
+
+        /// <summary>Drops the per-campaign session scratch: the in-flight pool
+        /// load flag and the pending decoration contexts. Called from
+        /// Core.ResetState().</summary>
+        internal static void ResetSession()
+        {
+            poolLoadPending = false;
+            PendingLead = null;
+            PendingHunt = null;
+        }
 
         public static bool Enabled => Core.Settings?.Rumors?.Enabled == true;
 
@@ -44,7 +57,7 @@ namespace BTCantinaMissions.Domain
 
             var sim = system.Sim;
             if (sim == null) return 0;
-            EnsurePoolLoaded(sim);
+            PreloadPool(sim);
 
             if (random.NextDouble() >= def.BoardChance) return 0;
 
@@ -128,24 +141,29 @@ namespace BTCantinaMissions.Domain
             return true;
         }
 
-        /// <summary>Pool mechdefs are lazy-loaded; page them in once so the
-        /// spawnability check and tier rendering see real defs. Missing defs
-        /// simply fail the check until they arrive.</summary>
-        private static void EnsurePoolLoaded(SimGameState sim)
+        /// <summary>Pool mechdefs are lazy-loaded; page them in on campaign init
+        /// and load, and retry if any manifest-present def is still unloaded when
+        /// a board rolls. poolLoadPending gates re-entry while the async request
+        /// is in flight and is cleared by its completion callback — the request
+        /// is repeatable, so a missed page is healed by the next call instead of
+        /// being lost to a "requested once" flag.</summary>
+        internal static void PreloadPool(SimGameState sim)
         {
-            if (poolLoadRequested) return;
+            if (poolLoadPending || sim?.DataManager == null) return;
             var def = RumorCatalog.Def;
+            if (def?.TargetMechs == null || def.TargetMechs.Count == 0) return;
+
+            var dm = sim.DataManager;
             var missing = def.TargetMechs
-                .Where(id => !sim.DataManager.MechDefs.Exists(id))
+                .Where(id => !dm.MechDefs.Exists(id)
+                    && (dm.ResourceLocator == null || dm.ResourceLocator.EntryByID(id, BattleTechResourceType.MechDef) != null))
                 .ToList();
-            if (missing.Count == 0)
-            {
-                poolLoadRequested = true;
-                return;
-            }
+            if (missing.Count == 0) return;
+
             try
             {
-                var request = sim.DataManager.CreateLoadRequest(null, false);
+                poolLoadPending = true;
+                var request = dm.CreateLoadRequest(_ => { poolLoadPending = false; }, false);
                 foreach (var id in missing)
                     request.AddLoadRequest<MechDef>(BattleTechResourceType.MechDef, id, null, false);
                 request.ProcessRequests(10U);
@@ -153,9 +171,9 @@ namespace BTCantinaMissions.Domain
             }
             catch (Exception e)
             {
+                poolLoadPending = false;
                 Core.LogWarning($"[Rumor] Pool load request failed: {e.Message}");
             }
-            poolLoadRequested = true;
         }
 
         // ── Purchase ──────────────────────────────────────────────────

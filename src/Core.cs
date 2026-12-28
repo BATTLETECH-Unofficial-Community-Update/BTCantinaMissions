@@ -73,6 +73,7 @@ namespace BTCantinaMissions
             State.RumorChains.Clear();
             State.SchemaVersion = 1;
             CantinaPopup.ResetSession();
+            RumorService.ResetSession();
             Log("[Core] Campaign state reset");
         }
 

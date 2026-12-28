@@ -11,11 +11,12 @@ namespace BTCantinaMissions.Patches
     [HarmonyPatch(typeof(SimGameState), "Init")]
     public static class SimGameState_InitPatch
     {
-        public static void Postfix()
+        public static void Postfix(SimGameState __instance)
         {
             Core.Debug("SimGameState Init");
             // New campaign: no save block will be loaded for it — start clean
             Core.ResetState();
+            RumorService.PreloadPool(__instance);
         }
     }
 
@@ -46,6 +47,7 @@ namespace BTCantinaMissions.Patches
         {
             BoardGenerator.RefreshDisplayNames(__instance);
             RumorService.ReapplyContractDecorations(__instance);
+            RumorService.PreloadPool(__instance);
 
             foreach (var job in Core.State.ActiveJobs)
             {
