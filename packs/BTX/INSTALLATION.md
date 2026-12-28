@@ -28,7 +28,8 @@
 
 ## Notes
 
-- The vanilla store button is NOT replaced in this pack — the cantina opens
-  with the configured hotkey (**F7** by default, ship room view). See
-  `settings.json` (`CantinaHotkey`, `InterceptStoreButton`).
+- The dedicated Cantina button row (under Store and Hiring; the native Store
+  button is never touched) is ON in this pack — the cantina also opens with
+  the configured hotkey (**F7** by default, ship room view). See
+  `settings.json` (`ShowCantinaButton`, `CantinaHotkey`).
 - Cantina worlds are `planet_pop_large` systems by default (~540 on the merged map).

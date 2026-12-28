@@ -6,8 +6,8 @@
   "NotifyOnReady": true,
   "DebugLogging": false,
   "DumpStateOnSave": false,
-  "CantinaHotkey": "",
-  "InterceptStoreButton": true,
+  "CantinaHotkey": "F7",
+  "ShowCantinaButton": true,
   "DisplayNameTagOverrides": {
     "unit_vtol": "VTOL",
     "unit_legendary": "Legendary unit",

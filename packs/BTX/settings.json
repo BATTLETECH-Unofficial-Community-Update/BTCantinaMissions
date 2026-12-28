@@ -7,7 +7,7 @@
   "DebugLogging": false,
   "DumpStateOnSave": false,
   "CantinaHotkey": "F7",
-  "InterceptStoreButton": false,
+  "ShowCantinaButton": true,
   "CombatFloaties": false,
   "SalvageHighlight": true,
   "MechLabHighlight": false,

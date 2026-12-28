@@ -29,10 +29,12 @@ namespace BTCantinaMissions
         /// entry for modpacks where the store button must stay vanilla.</summary>
         public string CantinaHotkey = "";
 
-        /// <summary>Replace the location-bar store button with the Cantina button
-        /// (RT pack default: the store stays reachable via IRTweaks' left menu).
-        /// false leaves the store button vanilla — pair with CantinaHotkey.</summary>
-        public bool InterceptStoreButton = true;
+        /// <summary>Show the dedicated Cantina button row under Store and Hiring in
+        /// the ship's location panel. The native Store button is never touched
+        /// (the v1 takeover is gone) — cantina planets open the full board,
+        /// other worlds open the ledger (active jobs only). false leaves only
+        /// the CantinaHotkey entry.</summary>
+        public bool ShowCantinaButton = true;
 
         /// <summary>Display names for unit tags (DestroyTagged targets). A value in
         /// settings.json replaces the whole dictionary — include the defaults you

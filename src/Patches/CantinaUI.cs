@@ -6,35 +6,62 @@ using BTCantinaMissions.UI;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace BTCantinaMissions.Patches
 {
-    /// <summary>Right-corner button: always "Cantina".
-    /// Enabled on cantina planets (if reputation allows), disabled elsewhere.</summary>
-    [HarmonyPatch(typeof(SGLocationWidget), nameof(SGLocationWidget.ManageShopButtonState))]
-    public static class SGLocationWidget_ManageShopButtonState
+    /// <summary>Adds a dedicated Cantina button row under Store and Hiring in the
+    /// ship's location panel, leaving the native Store button untouched (the old
+    /// v1 Store-button takeover is gone — Store is a store again; the optional
+    /// F7 hotkey stays). Matches the UCP-JumpShips / UCP-InsolvencyNotGameOver
+    /// row pattern.</summary>
+    [HarmonyPatch(typeof(SGLocationWidget), nameof(SGLocationWidget.RefreshLocation))]
+    public static class SGLocationWidget_RefreshLocation
     {
-        public static void Postfix(SGLocationWidget __instance, StarSystem currSystem)
-        {
-            if (!Core.Settings.InterceptStoreButton) return; // keep the store button vanilla
+        private const string RowName = "ucp_cantina_row";
 
-            var button = __instance.storeButton;
+        public static void Postfix(SimGameState ___simState, HBSDOTweenButton ___storeButton)
+        {
+            if (___simState == null || ___storeButton == null) return;
+
+            var show = Core.Settings.ShowCantinaButton;
+            var storeRow = ___storeButton.transform.parent;
+            if (storeRow == null || storeRow.parent == null) return;
+
+            var row = storeRow.parent.Find(RowName);
+            if (row == null && !show) return;
+
+            if (row == null)
+                row = MakeRow(storeRow, ___storeButton);
+
+            row.gameObject.SetActive(show);
+            if (!show) return;
+
+            var button = row.GetChild(0).GetComponent<HBSDOTweenButton>();
             if (button == null) return;
 
-            SetButtonText(button, "Cantina");
+            var label = button.GetComponentInChildren<LocalizableText>();
+            label?.SetText("Cantina");
 
+            var currSystem = ___simState.CurSystem;
             var isCantina = currSystem != null && currSystem.Tags.Contains(Core.Settings.PlanetTag);
-            SetTooltip(button, isCantina
-                ? "Browse the cantina job board"
-                : "Review your active cantina jobs");
+
+            var tooltip = button.GetComponentInChildren<HBSTooltip>();
+            if (tooltip != null)
+            {
+                var data = new HBSTooltipStateData();
+                data.SetString(isCantina
+                    ? "Browse the cantina job board"
+                    : "Review your active cantina jobs");
+                tooltip.SetDefaultStateData(data);
+            }
 
             if (isCantina)
             {
                 // Same rule as the store: low rep = no service
-                var sim = UnityGameInstance.BattleTechGame.Simulation;
-                var rep = sim.GetReputation(currSystem.OwnerValue);
+                var rep = ___simState.GetReputation(currSystem.OwnerValue);
                 button.SetState(rep > SimGameReputation.LOATHED ? ButtonState.Enabled : ButtonState.Disabled, false);
             }
             else
@@ -45,37 +72,33 @@ namespace BTCantinaMissions.Patches
             }
         }
 
-        private static void SetButtonText(HBSDOTweenButton button, string text)
+        /// <summary>Clones the Store row into a single-button Cantina row right
+        /// below it: strip the extra children, kill the cloned persistent
+        /// listeners (the clone would otherwise press Store's wired targets),
+        /// then subscribe the cantina popup.</summary>
+        private static Transform MakeRow(Transform storeRow, HBSDOTweenButton store)
         {
-            var label = button.GetComponentInChildren<LocalizableText>();
-            label?.SetText(text);
-        }
+            var row = UnityEngine.Object.Instantiate(storeRow.gameObject, storeRow.parent, false).transform;
+            row.name = RowName;
+            row.SetSiblingIndex(storeRow.GetSiblingIndex() + 1);
 
-        private static void SetTooltip(HBSDOTweenButton button, string text)
-        {
-            var tooltip = button.GetComponentInChildren<HBSTooltip>();
-            if (tooltip == null) return;
-            var data = new HBSTooltipStateData();
-            data.SetString(text);
-            tooltip.SetDefaultStateData(data);
-        }
-    }
+            var storeIndex = store.transform.GetSiblingIndex();
+            for (var i = row.childCount - 1; i >= 0; i--)
+            {
+                if (i != storeIndex)
+                    UnityEngine.Object.DestroyImmediate(row.GetChild(i).gameObject);
+            }
 
+            var button = row.GetChild(0).GetComponent<HBSDOTweenButton>();
+            if (button != null)
+            {
+                for (var i = 0; i < button.OnClicked.GetPersistentEventCount(); i++)
+                    button.OnClicked.SetPersistentListenerState(i, UnityEventCallState.Off);
+                button.OnClicked.AddListener(CantinaPopup.Show);
+                button.SetState(ButtonState.Enabled, false);
+            }
 
-    /// <summary>Intercepts the Store button click everywhere: cantina planets open the
-    /// full board, other worlds open the ledger (active jobs only).</summary>
-    [HarmonyPatch(typeof(SGLocationWidget), nameof(SGLocationWidget.ReceiveButtonPress))]
-    public static class SGLocationWidget_ReceiveButtonPress
-    {
-        public static bool Prefix(string button)
-        {
-            if (!Core.Settings.InterceptStoreButton) return true;
-
-            Core.Debug($"[UI] Button pressed: {button}");
-            if (button != "Store") return true;
-
-            CantinaPopup.Show();
-            return false;
+            return row;
         }
     }
 

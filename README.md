@@ -34,17 +34,18 @@ Planets carrying the tag configured in `PlanetTag` get a cantina. The default is
 the vanilla `planet_pop_large` (populous worlds — roughly a fifth of the systems
 on a typical map), so the mod works on unmodified maps; modders wanting curated
 placement can point `PlanetTag` at a custom tag instead.
-By default the store button in the location bar (the one next to Hiring hall) is
-**replaced** by a **Cantina** button. It is enabled everywhere: on cantina planets it
-opens the full job board; anywhere else it opens your **contract ledger** — active
+By default a dedicated **Cantina** button sits in the location bar right under
+Store and Hiring (the native Store button is never touched). It is enabled
+everywhere: on cantina planets it opens the full job board; anywhere else it
+opens your **contract ledger** — active
 jobs with live progress, deliverable and abandonable from any world, but no new
-offers (those are only posted on cantina worlds). The store itself stays reachable
-through the left navigation menu (provided by IRTweaks).
+offers (those are only posted on cantina worlds).
 
 Two settings change how you get in:
 
-- `InterceptStoreButton: false` leaves the store button completely vanilla — for
-  modpacks where the store has no alternative entry (no IRTweaks left menu).
+- `ShowCantinaButton: false` hides the dedicated Cantina button (the row under
+  Store and Hiring in the location bar) — for modpacks that want the hotkey
+  only. The native Store button is never touched.
 - `CantinaHotkey` (e.g. `"F7"`) opens the board/ledger with a key press from the
   ship room view (the same scope where the location bar lives) — independent of
   the button.
@@ -60,7 +61,7 @@ refreshes monthly.
 | [ModTek](https://github.com/BattletechModders/ModTek) | required |
 | [JwTweaks](https://github.com/wmtorode/JwTweaks) (CustomSaveBlocks enabled) | **hard dependency** — mod state persists through its custom save blocks |
 | [IRBTModUtils](https://github.com/BattletechModders/IRBTModUtils) | pulled in by JwTweaks — its AAR objective patch renders partial cantina progress as gold `RESULT`; without it those lines would read as red `FAILED` |
-| [IRTweaks](https://github.com/BattletechModders/IRTweaks) (StreamlinedMainMenu enabled) | optional — required for the default store-button takeover (`InterceptStoreButton: true`): its left menu is the store's only remaining entrance. Packs that keep the store vanilla ship `InterceptStoreButton: false` + `CantinaHotkey` instead |
+| [IRTweaks](https://github.com/BattletechModders/IRTweaks) (StreamlinedMainMenu enabled) | optional — was required by the old store-button takeover; no longer needed (the dedicated Cantina row leaves the Store button vanilla) |
 | [CustomSalvage](https://github.com/BattletechModders/CustomSalvage) | optional — improves chassis-family resolution for mech/part jobs |
 | [LewdableTanks](https://github.com/BattletechModders/LewdableTanks) | optional — vehicles enter the hooks as fake mechs; enables chassis-family resolution for them (`VAssemblyVariant`) |
 | [BTSimpleMechAssembly](https://github.com/mcb5637/BTSimpleMechAssembly) | optional — alternative chassis-family source for mech/part jobs |
@@ -211,10 +212,11 @@ overwritten afterwards — local tweaks survive updates.
                                       //   MechLab (helps avoid selling/installing them)
   "DebugLogging": false,               // verbose log to .modtek/battletech.log
   "DumpStateOnSave": false,            // debug: state_dump.json next to the mod
-  "CantinaHotkey": "",                 // optional KeyCode ("F7") opening the board/ledger
+  "CantinaHotkey": "F7",               // optional KeyCode opening the board/ledger
                                       //   from the ship room view; empty = disabled
-  "InterceptStoreButton": true,        // replace the store button with the Cantina button;
-                                      //   false keeps the store vanilla (use the hotkey)
+  "ShowCantinaButton": true,           // dedicated Cantina button row under Store and
+                                      //   Hiring; the native Store button is never touched;
+                                      //   false leaves the hotkey as the only entry
   "DisplayNameTagOverrides": {         // display names for DestroyTagged tag targets;
     "unit_vtol": "VTOL",               // replaces the whole dictionary when present —
     "unit_legendary": "Legendary unit",  // include the defaults you want to keep;
@@ -417,10 +419,8 @@ set `PlanetTag` to a custom tag and add it to the chosen star system definitions
   feature must be enabled — with it off, the board regenerates on every load
   and all job progress is lost. Startup checks the toggle in JwTweaks' mod.json
   and logs a loud warning when it is off (there is no in-game notice).
-- **IRTweaks** matters only for the default setup (`InterceptStoreButton: true`):
-  its left menu is the store's only entrance while the button is repurposed.
-  Running this flag without IRTweaks' `StreamlinedMainMenu` leaves the store
-  unreachable — a misconfiguration the mod does not compensate for.
+- **IRTweaks** mattered only for the old store-button takeover; the dedicated
+  Cantina row keeps the Store button vanilla, so it is no longer required.
 - The monthly board refresh is anchored to the financial report and is skipped
   while in transit (the board regenerates on the next cantina arrival).
 - English only, no localization.
