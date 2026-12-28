@@ -15,9 +15,11 @@ namespace BTCantinaMissions.Patches
     {
         internal static string GetDefId(InventoryItemElement_NotListView item)
         {
-            var ctrl = item.controller;
-            if (ctrl == null) return null;
-            var salvageDef = ctrl.GetType().GetField("salvageDef")?.GetValue(ctrl) as SalvageDef;
+            // salvageDef is a public field on ListElementController_BASE_NotListView —
+            // direct read, no per-item reflection (the reflection ran on every
+            // widget refresh; retail keeps the field public via the base class)
+            var ctrl = item?.controller;
+            var salvageDef = ctrl?.salvageDef;
             if (salvageDef == null) return null;
             return salvageDef.MechComponentDef?.Description?.Id
                    ?? salvageDef.Description?.Id;
@@ -128,19 +130,22 @@ namespace BTCantinaMissions.Patches
             return false;
         }
 
-        private static bool CheckChassisFamily(string mechDefId, string targetFamily)
+        private static bool CheckChassisFamily(string unitDefId, string targetFamily)
         {
-            if (string.IsNullOrEmpty(targetFamily)) return false;
-            // salvage items are mostly gear/weapon ids — skip the DataManager
-            // round-trip for anything that can't be a mechdef
-            if (!mechDefId.StartsWith("mechdef_", StringComparison.OrdinalIgnoreCase)) return false;
-            var sim = UnityGameInstance.BattleTechGame.Simulation;
-            if (sim?.DataManager?.MechDefs == null ||
-                !sim.DataManager.MechDefs.TryGet(mechDefId, out MechDef mechDef))
-            {
-                return false;
-            }
-            var family = ChassisFamilyResolver.GetFamily(mechDef);
+            if (string.IsNullOrEmpty(unitDefId) || string.IsNullOrEmpty(targetFamily)) return false;
+
+            // Salvage items are mostly gear/weapon ids — skip the family lookup
+            // for anything that can't be a unit id. All four unit prefixes route
+            // through the family resolver: chassisdef_ (stored parts),
+            // vehicledef_/vehiclechassisdef_ (vehicles) used to be rejected here
+            // outright (field bug: missed salvage IDs)
+            var isUnitId = unitDefId.StartsWith("mechdef_", StringComparison.OrdinalIgnoreCase)
+                        || unitDefId.StartsWith("chassisdef_", StringComparison.OrdinalIgnoreCase)
+                        || unitDefId.StartsWith("vehicledef_", StringComparison.OrdinalIgnoreCase)
+                        || unitDefId.StartsWith("vehiclechassisdef_", StringComparison.OrdinalIgnoreCase);
+            if (!isUnitId) return false;
+
+            var family = FamilyInventory.StatIdToFamily(unitDefId);
             return string.Equals(family, targetFamily, StringComparison.OrdinalIgnoreCase);
         }
     }
