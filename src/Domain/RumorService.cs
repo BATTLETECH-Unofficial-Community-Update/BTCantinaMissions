@@ -630,16 +630,19 @@ namespace BTCantinaMissions.Domain
         /// vanilla travel contract in the global list).</summary>
         private static bool ContractAlive(SimGameState sim, string guid, bool expectHunt)
         {
-            if (string.IsNullOrEmpty(guid)) return false;
+            if (sim == null || string.IsNullOrEmpty(guid)) return false;
             if (!expectHunt && sim.HasTravelContract && sim.ActiveTravelContract?.GUID == guid)
                 return true; // en route — never yank an accepted breadcrumb
             if (sim.SelectedContract?.GUID == guid)
                 return true; // mid-negotiation
-            if (sim.GlobalContracts.Any(c => c.GUID == guid))
+            if (sim.GlobalContracts != null && sim.GlobalContracts.Any(c => c != null && c.GUID == guid))
                 return true;
-            foreach (var system in sim.StarSystems)
-                if (system.SystemContracts.Any(c => c.GUID == guid))
-                    return true;
+            if (sim.StarSystems != null)
+            {
+                foreach (var system in sim.StarSystems)
+                    if (system?.SystemContracts != null && system.SystemContracts.Any(c => c != null && c.GUID == guid))
+                        return true;
+            }
             return false;
         }
 
