@@ -19,6 +19,11 @@ namespace BTCantinaMissions.Domain
         private static readonly Dictionary<string, string> familyByStatId =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        internal static void ClearCache()
+        {
+            familyByStatId.Clear();
+        }
+
         internal struct PartsEntry
         {
             public string Id;        // raw stat id (mechdef_/chassisdef_/vehicledef_)
@@ -54,8 +59,9 @@ namespace BTCantinaMissions.Domain
         /// <summary>Family of a raw part/mech stat id, or null. Normalizes the
         /// id via NormalizePartDefId (vehiclechassisdef_ → vehicledef_,
         /// chassisdef_ → mechdef_, everything else as-is); then the standard
-        /// resolver cascade. Caches misses too — unresolvable ids stay
-        /// unresolvable.</summary>
+        /// resolver cascade. Never caches null misses so definitions paged in
+        /// later resolve cleanly (a lazy-loaded def cached as null stayed
+        /// unresolvable for the whole campaign — field bug).</summary>
         internal static string StatIdToFamily(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
@@ -68,7 +74,8 @@ namespace BTCantinaMissions.Domain
             if (dm?.MechDefs != null && dm.MechDefs.TryGet(defId, out MechDef mechDef))
                 family = ChassisFamilyResolver.GetFamily(mechDef);
 
-            familyByStatId[id] = family;
+            if (!string.IsNullOrEmpty(family))
+                familyByStatId[id] = family;
             return family;
         }
 

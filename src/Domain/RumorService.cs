@@ -30,13 +30,15 @@ namespace BTCantinaMissions.Domain
         internal static RumorChain PendingHunt;
 
         /// <summary>Drops the per-campaign session scratch: the in-flight pool
-        /// load flag and the pending decoration contexts. Called from
-        /// Core.ResetState().</summary>
+        /// load flag, the pending decoration contexts, and the per-campaign
+        /// title/ledger caches. Called from Core.ResetState().</summary>
         internal static void ResetSession()
         {
             poolLoadPending = false;
             PendingLead = null;
             PendingHunt = null;
+            offerTitleCache.Clear();
+            ledgerLineCache.Clear();
         }
 
         public static bool Enabled => Core.Settings?.Rumors?.Enabled == true;

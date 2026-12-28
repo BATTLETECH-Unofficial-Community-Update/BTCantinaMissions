@@ -15,6 +15,13 @@ namespace BTCantinaMissions.Domain
     {
         private static readonly Dictionary<string, string> cache = new Dictionary<string, string>();
 
+        /// <summary>Drops the family cache — called from Core.ResetState() so a
+        /// new campaign never inherits the previous one's resolutions.</summary>
+        internal static void ClearCache()
+        {
+            cache.Clear();
+        }
+
         /// <summary>Returns the chassis family for a ChassisDef, or null if unresolvable.</summary>
         public static string GetFamily(MechDef mechDef)
         {

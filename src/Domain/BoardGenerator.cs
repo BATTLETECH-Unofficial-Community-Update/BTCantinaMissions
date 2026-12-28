@@ -342,6 +342,13 @@ namespace BTCantinaMissions.Domain
         /// whole ChassisDefs store (thousands of entries in modded games) twice per call.</summary>
         private static readonly Dictionary<string, string> chassisNameCache = new Dictionary<string, string>();
 
+        /// <summary>Drops the display-name cache — called from Core.ResetState()
+        /// so a new campaign never inherits the previous one's names.</summary>
+        internal static void ClearCache()
+        {
+            chassisNameCache.Clear();
+        }
+
         /// <summary>Finds a chassis display name by family. Two passes:
         /// 1) exact prefix match with sub-family exclusion (wasp ≠ wasp_lam)
         /// 2) normalized match: strip _ and - from both sides (hermesii → hermes_ii)</summary>
