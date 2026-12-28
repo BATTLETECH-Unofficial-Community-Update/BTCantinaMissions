@@ -100,26 +100,11 @@ namespace BTCantinaMissions.UI
             stage = null;      // stale staging never survives a reopen
 
             // ── Option stubs ──────────────────────────────
-            // No more stubs than the popup can display: pagination renders at most
-            // MAX_BUTTONS. Service hire buttons occupy the pool exactly like job
-            // offers — forgetting them undersized the pool and pushed Leave out of
-            // the visible buttons (field bug: Leave unavailable until both crews
-            // were hired and the content shrank to fit).
-            var slots = currentIsCantina ? state.Board.Slots.Count : 0;
-            var services = currentIsCantina && state.Board?.ServiceSlots != null
-                ? state.Board.ServiceSlots.Count
-                : 0;
-            var rumor = currentIsCantina && RumorService.Enabled && RumorService.OfferIsAlive()
-                ? 1
-                : 0;
-            var rumorAbandons = RumorService.Enabled
-                ? state.CollectingChains.Count
-                : 0;
-            var optionsCount = Math.Min(
-                slots + services + rumor + rumorAbandons + state.ActiveJobs.Count + 1,
-                MAX_BUTTONS);
-            var options = new SimGameEventOption[optionsCount];
-            for (int i = 0; i < optionsCount; i++)
+            // Always allocate MAX_BUTTONS stubs: RenderEntries hides unused stubs, and
+            // switching into delivery staging can require all MAX_BUTTONS slots even if
+            // the opening board only had 1 entry (prevents pool <= 2 DivideByZeroException).
+            var options = new SimGameEventOption[MAX_BUTTONS];
+            for (int i = 0; i < MAX_BUTTONS; i++)
             {
                 options[i] = new SimGameEventOption
                 {
@@ -516,32 +501,57 @@ namespace BTCantinaMissions.UI
                 MakeOptions);
         }
 
+        /// <summary>Computes safe pagination parameters for any option pool size >= 1
+        /// (never divides by zero even if pool &lt;= 2).</summary>
+        private static void ComputePagination(int contentCount, int pool, ref int page,
+            out int pageCount, out int start, out int pageSize)
+        {
+            if (pool <= 1)
+            {
+                pageCount = 1;
+                page = 0;
+                start = 0;
+                pageSize = 0;
+                return;
+            }
+
+            int singlePageCapacity = pool - 1;
+            if (contentCount <= singlePageCapacity)
+            {
+                pageCount = 1;
+                page = 0;
+                start = 0;
+                pageSize = singlePageCapacity;
+                return;
+            }
+
+            int fullPage = Math.Max(1, pool - 2);
+            pageCount = (contentCount + fullPage - 1) / fullPage;
+            if (page < 0 || page >= pageCount) page = 0;
+            pageSize = fullPage;
+            start = page * pageSize;
+        }
+
         /// <summary>Shared paged renderer (board, parts stage, mech stage): content
         /// entries first, the always-visible Leave last, ring pagination when the
         /// popup pool (MAX_BUTTONS) cannot hold everything — staging lists CAN
         /// exceed it (variant count + footer), which crashed the unpaged renderers
-        /// (field bug 22.09: ArgumentOutOfRangeException after staging [+1]).</summary>
+        /// (field bug 22.09: ArgumentOutOfRangeException after staging [+1]). Unused
+        /// pool stubs are hidden so an always-full pool shows no empty buttons.</summary>
         private static void RenderEntries(SGEventPanel sgEventPanel, List<OptionEntry> content,
             OptionEntry leaveEntry, Action<SGEventPanel> rerender)
         {
-            // Leave is always the last button; on multi-page views the
-            // "Switch page" navigation takes one slot, leaving pool - 2 content
-            // buttons. Page capacity comes from the ACTUAL option pool — the
-            // panel may hold fewer buttons than MAX_BUTTONS.
             var optionsList = sgEventPanel.optionsList;
             int pool = optionsList.Count;
-            int fullPage = pool - 2;
-            int pageCount = content.Count <= pool - 1
-                ? 1
-                : (content.Count + fullPage - 1) / fullPage;
-            if (currentPage >= pageCount) currentPage = 0;
-            int pageSize = pageCount == 1 ? pool - 1 : fullPage;
-            int start = currentPage * pageSize;
+            if (pool == 0) return;
+
+            ComputePagination(content.Count, pool, ref currentPage, out var pageCount, out var start, out var pageSize);
+
             var index = 0;
-            for (int i = start; i < content.Count && i < start + pageSize; i++)
+            for (int i = start; i < content.Count && i < start + pageSize && index < pool - 1; i++)
                 SetOption(optionsList[index++], content[i]);
 
-            if (pageCount > 1)
+            if (pageCount > 1 && index < pool - 1)
             {
                 SetOption(optionsList[index++], new OptionEntry(
                     $"Switch page ({currentPage + 1} of {pageCount})", true, arg =>
@@ -552,6 +562,9 @@ namespace BTCantinaMissions.UI
             }
 
             SetOption(optionsList[index++], leaveEntry);
+
+            for (int i = index; i < optionsList.Count; i++)
+                optionsList[i].gameObject.SetActive(false);
 
             // Hide the leftover stub buttons — their empty frames still stretch the popup
             for (int i = index; i < optionsList.Count; i++)
