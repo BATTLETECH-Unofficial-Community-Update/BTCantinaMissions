@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BattleTech;
+using BattleTech.Data;
 using CustomComponents;
 using HBS.Collections;
 using LewdableTanks;
@@ -163,9 +164,10 @@ namespace BTCantinaMissions.Domain
                 // Fixed-mode def already on this board
                 return null;
             }
+            var dm = system?.Sim?.DataManager ?? UnityGameInstance.BattleTechGame?.Simulation?.DataManager;
             var name = def.Name;
             if (target != null && name.Contains("{target}"))
-                name = name.Replace("{target}", ResolveDisplayName(def, target));
+                name = name.Replace("{target}", ResolveDisplayName(dm, def, target));
 
             var targetCount = random.Next(def.MinTargetCount, def.MaxTargetCount + 1);
 
@@ -258,11 +260,12 @@ namespace BTCantinaMissions.Domain
         /// <summary>Re-resolves display names for all persisted jobs (active list +
         /// board slots). Called on save load: ResolvedName is persisted, so jobs saved
         /// while a name source was unavailable (e.g. the vehicle registry not yet
-        /// populated) would otherwise carry the raw target string forever.</summary>
+        /// populated) would otherwise carry the raw target string forever. Uses the
+        /// PASSED SimGameState's DataManager — safe during Rehydrate, when
+        /// BattleTechGame.Simulation is not assigned yet (field bug: the guarded
+        /// parameter was ignored in favor of the global).</summary>
         public static void RefreshDisplayNames(SimGameState sim)
         {
-            // the caller passes the rehydrating instance: BattleTechGame.Simulation
-            // may not be assigned yet at Rehydrate time
             var dm = sim?.DataManager;
             if (dm == null) return;
 
@@ -271,7 +274,7 @@ namespace BTCantinaMissions.Domain
             {
                 var def = JobCatalog.GetDef(job.DefId);
                 if (def == null || !def.Name.Contains("{target}")) return;
-                var fresh = def.Name.Replace("{target}", ResolveDisplayName(def, job.ResolvedTarget));
+                var fresh = def.Name.Replace("{target}", ResolveDisplayName(dm, def, job.ResolvedTarget));
                 if (fresh != job.ResolvedName)
                 {
                     job.ResolvedName = fresh;
@@ -288,11 +291,10 @@ namespace BTCantinaMissions.Domain
         }
 
         /// <summary>Resolves the human-readable display name for a pool target
-        /// by looking up actual game data via DataManager. Falls back to
+        /// by looking up actual game data via the PASSED DataManager. Falls back to
         /// simple humanization if lookup fails.</summary>
-        private static string ResolveDisplayName(CantinaJobDef def, string target)
+        private static string ResolveDisplayName(DataManager dm, CantinaJobDef def, string target)
         {
-            var dm = UnityGameInstance.BattleTechGame.Simulation.DataManager;
             if (dm == null) return FallbackHumanize(target);
 
             switch (def.ObjectiveType)
