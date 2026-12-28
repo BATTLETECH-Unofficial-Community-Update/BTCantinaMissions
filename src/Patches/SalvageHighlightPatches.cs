@@ -37,12 +37,14 @@ namespace BTCantinaMissions.Patches
             return false;
         }
 
-        /// <summary>True when outlining should be applied. The hooks are
-        /// shared across screens (salvage, MechLab), so either flag enables
-        /// it; per-item clearing always runs to keep pooled widgets
-        /// clean.</summary>
-        internal static bool ShouldHighlight =>
-            Core.Settings.SalvageHighlight || Core.Settings.MechLabHighlight;
+        /// <summary>True when outlining should be applied on the screen the item
+        /// lives on: SalvageHighlight governs salvage-screen widgets,
+        /// MechLabHighlight everything else. ORing the flags together made
+        /// MechLab highlighting impossible to turn off while salvage
+        /// highlighting stayed on (UCU port field bug). Per-item clearing
+        /// always runs to keep pooled widgets clean.</summary>
+        private static bool ShouldHighlightFor(bool isSalvageScreen) =>
+            isSalvageScreen ? Core.Settings.SalvageHighlight : Core.Settings.MechLabHighlight;
 
         internal static void ApplyOutline(InventoryItemElement_NotListView item)
         {
@@ -95,6 +97,13 @@ namespace BTCantinaMissions.Patches
                                  || item.controller is ListElementController_SalvageMechPart_NotListView
                                  || item.controller is ListElementController_SalvageGear_NotListView
                                  || item.controller is ListElementController_SalvageWeapon_NotListView;
+
+            if (!ShouldHighlightFor(salvageController))
+            {
+                ClearOutline(item);
+                return false;
+            }
+
             var defId = salvageController
                 ? GetDefId(item)
                 : item.ComponentRef?.ComponentDefID ?? GetDefId(item);
@@ -110,11 +119,8 @@ namespace BTCantinaMissions.Patches
                 if (def == null) continue;
                 if (!MatchesJob(defId, def, job)) continue;
 
-                if (ShouldHighlight)
-                {
-                    ApplyOutline(item);
-                    Core.Debug($"[Salvage] Cantina highlight: {defId} (job: {job.ResolvedName})");
-                }
+                ApplyOutline(item);
+                Core.Debug($"[Salvage] Cantina highlight: {defId} (job: {job.ResolvedName})");
                 return true;
             }
 
