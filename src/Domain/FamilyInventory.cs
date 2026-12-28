@@ -37,22 +37,31 @@ namespace BTCantinaMissions.Domain
             public string StatId;    // valid when !Active
         }
 
-        /// <summary>Family of a raw part/mech stat id, or null. Mirrors the H4a
-        /// prefix mapping: vehiclechassisdef_ → vehicledef_, chassisdef_ →
-        /// mechdef_, everything else as-is; then the standard resolver cascade.
-        /// Caches misses too — unresolvable ids stay unresolvable.</summary>
+        /// <summary>Normalizes a raw part or stored-chassis stat id to its unit def
+        /// id without corrupting vehiclechassisdef_ prefixes (a plain
+        /// string.Replace("chassisdef", "mechdef") turned vehiclechassisdef_*
+        /// into vehiclemechdef_* — field bug).</summary>
+        internal static string NormalizePartDefId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return id;
+            if (id.StartsWith("vehiclechassisdef_", StringComparison.OrdinalIgnoreCase))
+                return "vehicledef_" + id.Substring("vehiclechassisdef_".Length);
+            if (id.StartsWith("chassisdef_", StringComparison.OrdinalIgnoreCase))
+                return "mechdef_" + id.Substring("chassisdef_".Length);
+            return id;
+        }
+
+        /// <summary>Family of a raw part/mech stat id, or null. Normalizes the
+        /// id via NormalizePartDefId (vehiclechassisdef_ → vehicledef_,
+        /// chassisdef_ → mechdef_, everything else as-is); then the standard
+        /// resolver cascade. Caches misses too — unresolvable ids stay
+        /// unresolvable.</summary>
         internal static string StatIdToFamily(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
             if (familyByStatId.TryGetValue(id, out var cached)) return cached;
 
-            string defId;
-            if (id.StartsWith("vehiclechassisdef_", StringComparison.Ordinal))
-                defId = "vehicledef_" + id.Substring("vehiclechassisdef_".Length);
-            else if (id.StartsWith("chassisdef_", StringComparison.Ordinal))
-                defId = "mechdef_" + id.Substring("chassisdef_".Length);
-            else
-                defId = id;
+            var defId = NormalizePartDefId(id);
 
             string family = null;
             var dm = UnityGameInstance.BattleTechGame?.Simulation?.DataManager;

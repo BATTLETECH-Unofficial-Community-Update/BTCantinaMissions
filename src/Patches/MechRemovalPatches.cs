@@ -36,8 +36,10 @@ namespace BTCantinaMissions.Patches
         {
             // ScrapMechPart routes through RemoveItemStat("MECHPART") internally,
             // which TrackPartChanged already handles — this hook is just the
-            // belt-and-suspenders for modded call paths that bypass the stats
-            InventoryTracking.TrackPartChanged(id.Replace("chassisdef", "mechdef"));
+            // belt-and-suspenders for modded call paths that bypass the stats.
+            // Prefix-aware normalize: plain string.Replace("chassisdef", "mechdef")
+            // corrupted vehiclechassisdef_* into vehiclemechdef_* (field bug)
+            InventoryTracking.TrackPartChanged(FamilyInventory.NormalizePartDefId(id));
         }
     }
 
