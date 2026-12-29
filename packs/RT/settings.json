@@ -5,7 +5,6 @@
   "NotifyOnProgress": true,
   "NotifyOnReady": true,
   "DebugLogging": false,
-  "DumpStateOnSave": false,
   "CantinaHotkey": "F7",
   "ShowCantinaButton": true,
   "DisplayNameTagOverrides": {

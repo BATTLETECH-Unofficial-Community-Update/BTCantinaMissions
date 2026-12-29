@@ -1,10 +1,8 @@
 using System;
-using System.IO;
 using BattleTech;
 using BattleTech.Save.SaveGameStructure;
 using BTCantinaMissions.Domain;
 using HarmonyLib;
-using Newtonsoft.Json;
 
 namespace BTCantinaMissions.Patches
 {
@@ -72,31 +70,6 @@ namespace BTCantinaMissions.Patches
 
                 if (job.Progress != before)
                     Core.Log($"[Load] Progress sync: {job.ResolvedName} {before} → {job.Progress}/{job.TargetCount}");
-            }
-        }
-    }
-
-    /// <summary>Dumps CampaignState to a readable JSON file when the game saves.
-    /// JwTweaks writes the actual CustomSaveBlock; this is a parallel debug dump.</summary>
-    [HarmonyPatch(typeof(SimGameState), nameof(SimGameState.Dehydrate))]
-    public static class SimGameState_DehydratePatch
-    {
-        public static bool Prepare() => Core.Settings.DumpStateOnSave;
-
-        // Parameter types matched by name; the third parameter's type is in
-        // BattleTech.Save.Test namespace which is awkward to reference.
-        public static void Postfix(SimGameState __instance)
-        {
-            try
-            {
-                var path = Path.Combine(Core.ModDir, "state_dump.json");
-                File.WriteAllText(path,
-                    JsonConvert.SerializeObject(Core.State, Formatting.Indented));
-                Core.Debug($"[DumpState] State dumped to {path}");
-            }
-            catch (Exception e)
-            {
-                Core.LogWarning($"[DumpState] Failed to dump state: {e.Message}");
             }
         }
     }

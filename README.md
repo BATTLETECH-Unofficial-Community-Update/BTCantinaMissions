@@ -210,7 +210,6 @@ overwritten afterwards — local tweaks survive updates.
   "MechLabHighlight": false,           // cyan outline on cantina collectibles in the
                                       //   MechLab (helps avoid selling/installing them)
   "DebugLogging": false,               // verbose log to .modtek/battletech.log
-  "DumpStateOnSave": false,            // debug: state_dump.json next to the mod
   "CantinaHotkey": "F7",               // optional KeyCode opening the board/ledger
                                       //   from the ship room view; empty = disabled
   "ShowCantinaButton": true,           // dedicated Cantina button row under Store and

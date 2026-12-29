@@ -22,7 +22,6 @@ namespace BTCantinaMissions
         /// inventory — helps avoid selling/installing cantina targets.</summary>
         public bool MechLabHighlight = false;
         public bool DebugLogging = false;
-        public bool DumpStateOnSave = false;
 
         /// <summary>Keyboard shortcut opening the cantina board/ledger from the ship
         /// room (a UnityEngine KeyCode name, e.g. "F7"). Empty = disabled. Primary
