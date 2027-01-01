@@ -142,7 +142,8 @@ namespace BTCantinaMissions.Domain
 
         /// <summary>Deliverable units of the family: active bays + stored item
         /// stats. ReadyingMechs are excluded by design (mid-refit, not removable
-        /// from the work queue).</summary>
+        /// from the work queue). Units with a work order are excluded too —
+        /// the order would outlive its unit (field bug found by the UCU crew).</summary>
         internal static List<UnitEntry> EnumerateDeliverableUnits(SimGameState sim, string family)
         {
             var result = new List<UnitEntry>();
@@ -152,6 +153,7 @@ namespace BTCantinaMissions.Domain
             {
                 var mech = bay.Value;
                 if (mech == null || !ChassisFamilyResolver.MatchesFamily(mech, family)) continue;
+                if (sim.GetWorkOrderEntryForMech(mech) != null) continue;
                 result.Add(new UnitEntry
                 {
                     Key = "bay:" + bay.Key,
