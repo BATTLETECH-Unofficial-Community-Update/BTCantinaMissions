@@ -327,8 +327,13 @@ namespace BTCantinaMissions.Domain
                 TemporaryResult = true,
                 ResultDuration = cfg.DurationDays
             };
-            var tempResult = new TemporarySimGameResult((Pilot)null, result);
-            sim.TemporaryResultTracker.Add(tempResult);
+            // Apply the stat AND register the timed revert in one call: a bare
+            // tracker add never applied the bonus (the crew was hired for
+            // nothing, and the expiry "removal" hit a stat that never moved —
+            // field bug found by the UCU crew). ApplySimGameEventResult applies
+            // the stats and, when TemporaryResult && ResultDuration > 0, adds
+            // the TemporarySimGameResult to the tracker itself.
+            SimGameState.ApplySimGameEventResult(result, new List<object> { 0 });
 
             // remove from board
             Core.State.Board.RemoveService(serviceId);
