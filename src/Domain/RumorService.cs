@@ -213,12 +213,19 @@ namespace BTCantinaMissions.Domain
                 if (string.IsNullOrEmpty(offer.PendingTarget) || !IsSpawnable(sim, offer.PendingTarget))
                     return BuyResult.InvalidTarget;
                 chain = new RumorChain(offer.PendingTarget);
-                Core.State.RumorChains.Add(chain);
-                Core.Log($"[Rumor] Chain started: {chain.TargetMechDefId}");
             }
 
             cost = def.FragmentCostAt(chain.FragmentsBought);
             if (sim.Funds < cost) return BuyResult.NoFunds;
+
+            // Only a PAID fragment starts a chain: adding at click time let an
+            // unpaid attempt hold a collection slot — one phantom chain per
+            // click (field bug found by the UCU crew).
+            if (string.IsNullOrEmpty(offer.ChainId))
+            {
+                Core.State.RumorChains.Add(chain);
+                Core.Log($"[Rumor] Chain started: {chain.TargetMechDefId}");
+            }
 
             sim.AddFunds(-cost, "CantinaRumor", true, false);
             chain.FragmentsBought++;
