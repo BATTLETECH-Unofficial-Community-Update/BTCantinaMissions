@@ -65,7 +65,11 @@ namespace BTCantinaMissions.Patches
             // Toast only for the route destination — intermediate hops refresh the
             // board silently. When idle (arrived / new campaign) the starmap keeps
             // Destination == CurSystem, so those still toast.
-            var destination = __instance.Starmap?.GetDestinationSystem();
+            // GetDestinationSystem() dereferences Destination, which stays null
+            // until a course has been set once — an event or conversation can
+            // move a brand-new company to a cantina world before that (field
+            // bug found by the UCU crew). Read the node with a null-safe chain.
+            var destination = __instance.Starmap?.Destination?.System;
             if (destination == null || destination.ID == system.ID)
                 Notifications.OnNewJobsAvailable();
         }
