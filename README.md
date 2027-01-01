@@ -427,6 +427,18 @@ MIT — see [LICENSE](LICENSE).
 
 ## Status
 
+v0.12.1 — **four more UCU field fixes, dump setting dropped**. A hired
+contractor crew now actually applies its skill bonus — the crew was paid,
+the bonus was never applied, and the timed expiry hit a stat that never
+moved. An unpaid rumor no longer starts a phantom collection chain on
+every click — the chain only begins once the fragment is paid for. An
+event or conversation moving a brand-new company to a cantina world no
+longer errors on the star map's destination lookup (it stays null until a
+course has been plotted once). A 'Mech with an active work order is
+excluded from delivery — the order would outlive its unit. The
+`DumpStateOnSave` debug dump (state_dump.json) and its `SimGameState.Dehydrate`
+hook are gone.
+
 v0.12 — **dedicated Cantina button + the UCU field pass**. The Store button is
 never taken over anymore: a dedicated Cantina row is cloned under Store and
 Hiring (`ShowCantinaButton`, on by default in both packs), with a titled
